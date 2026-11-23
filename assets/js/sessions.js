@@ -16,7 +16,13 @@ window.HFAI_SESSIONS = [
     desc: "A layer as a matrix, MAC by MAC, then a 3 × 3 kernel sliding over an image: padding, Sobel, blur, and post-processing.",
     href: "sessions/session-02/"
   },
-  { num: 3, released: false },
+  {
+    num: 3,
+    released: true,
+    title: "Logic, FPGAs and VHDL",
+    desc: "A lookup table that stores any logic function, then four full adders chained into an adder, with a carry that ripples.",
+    href: "sessions/session-03/"
+  },
   { num: 4, released: false },
   { num: 5, released: false },
   { num: 6, released: false },
