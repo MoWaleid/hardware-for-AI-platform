@@ -23,7 +23,13 @@ window.HFAI_SESSIONS = [
     desc: "A lookup table that stores any logic function, then four full adders chained into an adder, with a carry that ripples.",
     href: "sessions/session-03/"
   },
-  { num: 4, released: false },
+  {
+    num: 4,
+    released: true,
+    title: "Sequential Logic",
+    desc: "A register that changes only on the rising clock edge, then an accumulator that adds up a stream of numbers.",
+    href: "sessions/session-04/"
+  },
   { num: 5, released: false },
   { num: 6, released: false },
   { num: 7, released: false },
