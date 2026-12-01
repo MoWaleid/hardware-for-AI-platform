@@ -30,7 +30,13 @@ window.HFAI_SESSIONS = [
     desc: "A register that changes only on the rising clock edge, then an accumulator that adds up a stream of numbers.",
     href: "sessions/session-04/"
   },
-  { num: 5, released: false },
+  {
+    num: 5,
+    released: true,
+    title: "Fixed-Point Arithmetic",
+    desc: "One byte read two ways, a multiplication one bit at a time, and a decimal weight stored as an integer.",
+    href: "sessions/session-05/"
+  },
   { num: 6, released: false },
   { num: 7, released: false },
   { num: 8, released: false }
