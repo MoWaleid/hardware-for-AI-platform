@@ -110,6 +110,7 @@
   };
 
   P.start = (page) => {
+    Motion.fonts("sans");                                   // one sans family for titles, text and math; code and the controls' labels stay monospace
     window.addEventListener("DOMContentLoaded", () => mount(page, "#app"));
     if (document.readyState !== "loading") mount(page, "#app");
   };

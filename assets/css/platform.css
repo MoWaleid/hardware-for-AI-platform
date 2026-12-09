@@ -41,7 +41,7 @@ body.mk-app { margin: 0; min-height: 100vh; display: flex; flex-direction: colum
 .pf-sim:last-of-type { border-bottom: none; }
 .pf-sim h2 { margin: 0; }
 .pf-lede { color: var(--muted); font-size: 16px; margin: 0; max-width: 820px; }
-.pf-lede i, .pf-say i, .pf-note i { font-family: var(--font-serif); }
+.pf-lede i, .pf-say i, .pf-note i { font-family: var(--mk-font-math); }
 .pf-note { color: var(--muted); font-size: 14.5px; margin: 0; max-width: 820px; }
 .pf-say { font-size: 18px; margin: 0; min-height: 1.6em; }
 .pf-say b { color: var(--blue); }
@@ -80,7 +80,7 @@ body.mk-app { margin: 0; min-height: 100vh; display: flex; flex-direction: colum
 .pf-sessions .row { display: grid; grid-template-columns: 64px 1fr auto; align-items: baseline; gap: 16px; padding: 18px 12px; margin: 0 -12px;
                     border-radius: 6px; text-decoration: none; color: inherit; transition: background-color 150ms ease; }
 .pf-sessions .num { font-family: var(--font-mono); color: var(--muted); font-size: 14px; }
-.pf-sessions .title { font-weight: 600; font-family: var(--font-serif); font-size: 19px; transition: color 150ms ease; }
+.pf-sessions .title { font-weight: 600; font-family: var(--mk-font-heading); font-size: 19px; transition: color 150ms ease; }
 .pf-sessions .desc { color: var(--muted); font-size: 14px; margin-top: 2px; }
 .pf-sessions .state { font-size: 13px; color: var(--muted); display: inline-block; transition: transform 200ms var(--mk-ease-out), color 150ms ease; }
 .pf-sessions .live .num { color: var(--blue); font-weight: 700; }
