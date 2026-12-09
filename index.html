@@ -5,40 +5,51 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hardware for AI — IEEE GUC</title>
   <meta name="description" content="Interactive simulations for the IEEE GUC Hardware for AI committee.">
-  <link rel="icon" href="assets/img/ieee-guc-logo.png">
-  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="icon" href="motion/ieee-guc-logo.png">
+  <link rel="stylesheet" href="motion/motion.css">
+  <link rel="stylesheet" href="assets/css/platform.css">
 </head>
-<body>
-  <header class="topbar">
-    <img src="assets/img/ieee-guc-logo.png" alt="IEEE GUC Student Branch">
-    <div class="brand">Hardware for AI<small>IEEE GUC Student Branch</small></div>
-    <nav><a href="#sessions">Sessions</a><a href="#about">About</a></nav>
-  </header>
+<body class="mk-app">
+<div id="app"></div>
+<script src="motion/motion.js"></script>
+<script src="assets/js/sessions.js"></script>
+<script src="assets/js/platform.js"></script>
+<script>
+"use strict";
+/* The hub: the session list comes from assets/js/sessions.js (released sessions only show a title). */
+const { html, h } = Motion;
 
-  <main>
-    <section class="hero">
-      <div class="eyebrow">Interactive lab</div>
-      <h1>See the math.<br>Then build the hardware.</h1>
-      <p>Interactive simulations for each session. Drag the sliders, watch the numbers update live, and connect AI math to digital hardware.</p>
+const row = (s) => {
+  const n = String(s.num).padStart(2, "0");
+  return s.released
+    ? h("li", { class: "live" }, h("a", { class: "row", href: s.href },
+        h("span", { class: "num" }, n),
+        h("div", {}, h("span", { class: "title" }, s.title), h("div", { class: "desc" }, s.desc)),
+        h("span", { class: "state" }, "Open →")))
+    : h("li", { class: "locked" }, h("div", { class: "row" },
+        h("span", { class: "num" }, n),
+        h("div", {}, h("span", { class: "title" }, `Unlocks after Session ${s.num}`)),
+        h("span", { class: "state" }, "—")));
+};
+
+PF.start(() => PF.Page({
+  sub: "IEEE GUC Student Branch",
+  back: false,
+  nav: [{ id: "sessions", label: "Sessions" }, { id: "about", label: "About" }],
+  hero: { eyebrow: "Interactive lab", title: html`See the math.<br>Then build the hardware.`,
+          lede: "Interactive simulations for each session. Drag the sliders, watch the numbers update live, and connect AI math to digital hardware." },
+  footer: html`<a href="https://github.com/MoWaleid/hardware-for-AI-platform">Source</a>`,
+  sims: html`
+    <section id="sessions" class="pf-sim">
+      <div><h2>Sessions</h2></div>
+      <p class="pf-lede">Click any unlocked session to open its interactive lab.</p>
+      <ul class="pf-sessions">${window.HFAI_SESSIONS.map(row)}</ul>
     </section>
-
-    <section id="sessions" class="block">
-      <h2>Sessions</h2>
-      <p class="lede">Click any unlocked session to open its interactive lab.</p>
-      <ul class="sessions" id="session-list"></ul>
-    </section>
-
-    <section id="about" class="block">
-      <h2>About</h2>
-      <p class="lede">Built by the IEEE GUC Hardware for AI committee. Runs entirely in your browser—no installs or accounts required.</p>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <span>IEEE GUC Student Branch &middot; Hardware for AI</span>
-    <a href="https://github.com/MoWaleid/hardware-for-AI-platform">Source</a>
-  </footer>
-
-  <script src="assets/js/sessions.js?v=s05r"></script>
+    <section id="about" class="pf-sim">
+      <div><h2>About</h2></div>
+      <p class="pf-lede">Built by the IEEE GUC Hardware for AI committee. Runs entirely in your browser—no installs or accounts required.</p>
+    </section>`,
+}));
+</script>
 </body>
 </html>

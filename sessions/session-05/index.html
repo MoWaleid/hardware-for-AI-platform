@@ -4,136 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Session 05 — Fixed-Point Arithmetic · Hardware for AI</title>
-  <link rel="icon" href="../../assets/img/ieee-guc-logo.png">
-  <link rel="stylesheet" href="../../assets/css/theme.css">
-  <style>
-    /* One large visual per simulation, with its controls below or inside it */
-    .box { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 20px 16px; }
-    .num { font-family: var(--mono); }
-
-    .bits { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
-    .bits button { font-family: var(--mono); font-size: clamp(24px, 6vw, 44px); font-weight: 700; padding: 14px 0; border-radius: 8px;
-                   border: 1.5px solid #CBD5E1; background: #fff; color: var(--ink); cursor: pointer; }
-    .bits button.one { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); }
-    .bits span { text-align: center; font-family: var(--mono); font-size: clamp(12px, 2.6vw, 17px); color: var(--muted); }
-    .bits span.on { color: var(--blue); font-weight: 700; }
-
-    .reading { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: baseline;
-               border-top: 1px solid var(--line); padding: 14px 0 0; margin-top: 14px; }
-    .reading .sum { font-family: var(--mono); font-size: 16px; color: var(--muted); overflow-wrap: anywhere; }
-    .reading .val { font-family: var(--mono); font-size: 36px; font-weight: 700; color: var(--blue); min-width: 4ch; text-align: right; }
-    .widen { margin: 18px 0 0; font-size: 17px; line-height: 1.8; }
-    .widen code { font-family: var(--mono); font-weight: 700; white-space: nowrap; }
-    .widen em { font-style: normal; color: var(--blue); }
-    @media (max-width: 560px) { .reading { grid-template-columns: 1fr auto; } .reading .sum { grid-column: 1 / -1; order: 3; } }
-
-    .mul { border-collapse: collapse; margin: 0 auto; font-family: var(--mono); font-size: clamp(17px, 4vw, 28px); font-weight: 700; }
-    .mul td { padding: 5px 0; text-align: center; width: 1.5em; }
-    .mul td.lab { width: auto; text-align: right; padding-right: 16px; font-family: var(--sans); font-size: 14px; font-weight: 500; color: var(--muted); }
-    .mul td.dec { width: 3.5em; text-align: right; padding-left: 16px; }
-    .mul td.pad { color: #CBD5E1; }
-    .mul tr.zero td:not(.lab):not(.pad) { color: #94A3B8; }
-    .mul tr.line td { border-top: 2px solid var(--ink); }
-    .mul tr.line td.lab { border-top-color: transparent; }
-    .mul tr.sum td:not(.lab) { color: var(--blue); }
-
-    .chain { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 18px; font-family: var(--mono); }
-    .chain div { text-align: center; }
-    .chain b { display: block; font-size: 30px; }
-    .chain b.blue { color: var(--blue); }
-    .chain small { color: var(--muted); font-size: 13px; font-family: var(--sans); }
-    .chain i { font-style: normal; color: var(--muted); font-size: 18px; }
-    .chain + .chain { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 18px; }
-
-    @media (max-width: 560px) {
-      .mul { font-size: 16px; }
-      .mul td.lab { padding-right: 6px; font-size: 12px; white-space: nowrap; }
-      .mul td.dec { width: 2.6em; padding-left: 6px; }
-      .mul td { width: 1.25em; }
-      .box:has(.mul) { padding-left: 4px; padding-right: 4px; }
-      .chain { flex-direction: column; gap: 6px; }
-    }
-
-    .say { font-size: 18px; margin: 14px 0 0; min-height: 1.6em; }
-    .say b { color: var(--blue); }
-    section.block .box + .say { margin-top: 12px; }
-
-    .slider { display: flex; align-items: center; gap: 18px; margin: 12px 0 0; font-family: var(--mono); font-size: 20px; font-weight: 700; white-space: nowrap; }
-    .slider > span { min-width: 12ch; }
-    .slider output { color: var(--blue); }
-    .slider input { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 12px; margin: 14px 0;
-                    border-radius: 6px; background: #E2E8F0; cursor: pointer; }
-    .slider input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 34px; height: 34px;
-                    border-radius: 50%; background: var(--blue); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--blue); }
-    .slider input::-moz-range-thumb { width: 30px; height: 30px; border-radius: 50%; background: var(--blue); border: 3px solid #fff; }
-  </style>
+  <link rel="icon" href="../../motion/ieee-guc-logo.png">
+  <link rel="stylesheet" href="../../motion/motion.css">
+  <link rel="stylesheet" href="../../assets/css/platform.css">
 </head>
-<body>
-  <header class="topbar">
-    <img src="../../assets/img/ieee-guc-logo.png" alt="IEEE GUC Student Branch">
-    <div class="brand">Hardware for AI<small>Session 05 · Interactive Lab</small></div>
-    <nav>
-      <a href="#sim-b">1. A Byte</a>
-      <a href="#sim-m">2. A Multiplier</a>
-      <a href="#sim-f">3. A Weight</a>
-      <a href="../../">&larr; All sessions</a>
-    </nav>
-  </header>
-
-  <main>
-    <section class="hero">
-      <div class="eyebrow">Session 05 · Interactive Lab</div>
-      <h1>Fixed-Point Arithmetic</h1>
-      <p>The hardware designer decides what the bits mean, how many there are, and where the point sits.</p>
-    </section>
-
-    <!-- ==================== SIMULATION 1: ONE BYTE, TWO READINGS ==================== -->
-    <section class="block" id="sim-b">
-      <div class="eyebrow">Simulation 01 · One Byte, Two Readings</div>
-      <h2>The same wires, two numbers</h2>
-      <p class="lede">Tap a bit to flip it. Guess both readings before you look.</p>
-
-      <div class="box">
-        <div class="bits" id="b-bits"></div>
-        <div class="reading"><span>unsigned</span><span class="sum" id="b-usum"></span><span class="val" id="b-uval"></span></div>
-        <div class="reading"><span>signed</span><span class="sum" id="b-ssum"></span><span class="val" id="b-sval"></span></div>
-      </div>
-      <p class="widen" id="b-widen" aria-live="polite"></p>
-    </section>
-
-    <!-- ==================== SIMULATION 2: INSIDE A MULTIPLIER ==================== -->
-    <section class="block" id="sim-m">
-      <div class="eyebrow">Simulation 02 · Inside a Multiplier</div>
-      <h2>One row for each bit</h2>
-      <p class="lede">Each row is the first number AND one bit of the second, shifted. Find the largest result two 4-bit numbers can give.</p>
-
-      <div class="box"><table class="mul" id="m-table"></table></div>
-      <p class="say" id="m-say" aria-live="polite"></p>
-
-      <label class="slider"><span>a = <output id="m-aout"></output></span><input type="range" id="m-a" min="0" max="15" step="1" value="13"></label>
-      <label class="slider"><span>b = <output id="m-bout"></output></span><input type="range" id="m-b" min="0" max="15" step="1" value="11"></label>
-    </section>
-
-    <!-- ==================== SIMULATION 3: A WEIGHT AS AN INTEGER ==================== -->
-    <section class="block" id="sim-f">
-      <div class="eyebrow">Simulation 03 · A Weight as an Integer</div>
-      <h2>Where is the point?</h2>
-      <p class="lede">Store a decimal weight as an integer, multiply, then shift back. Watch the error as you change the fraction bits.</p>
-
-      <div class="box">
-        <div class="chain" id="f-store"></div>
-        <div class="chain" id="f-use"></div>
-      </div>
-      <p class="say" id="f-say" aria-live="polite"></p>
-
-      <label class="slider"><span>weight = <output id="f-wout"></output></span><input type="range" id="f-w" min="0" max="99" step="1" value="37"></label>
-      <label class="slider"><span>fraction = <output id="f-fout"></output></span><input type="range" id="f-f" min="4" max="7" step="1" value="7"></label>
-      <label class="slider"><span>input = <output id="f-pout"></output></span><input type="range" id="f-p" min="0" max="250" step="10" value="200"></label>
-    </section>
-  </main>
-
-  <footer class="footer"><span>IEEE GUC Student Branch · Hardware for AI</span><span>Session 05</span></footer>
-  <script src="../../assets/js/sessions.js?v=s05"></script>
-  <script src="app.js?v=s05"></script>
+<body class="mk-app">
+<div id="app"></div>
+<script src="../../motion/motion.js"></script>
+<script src="../../assets/js/platform.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

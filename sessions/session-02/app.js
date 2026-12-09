@@ -1,297 +1,217 @@
-/* Session 02 interactive lab: a layer as a matrix, and convolution.
-   Plain JavaScript, no dependencies. All convolution arithmetic is integer-only,
-   exactly as the hardware does it (>> rounds down, then clamp to 0..255). */
+/* Session 02 interactive lab: a layer as a matrix, and convolution. All convolution arithmetic is integer-only, exactly
+   as the hardware does it (>> rounds down, then clamp to 0..255). Built on motion-kit: the kit's Matrix and CellGrid
+   show the data; every number on the page is derived from the signals below. */
 "use strict";
+const { html, h, signal, computed, Matrix, CellGrid, StatStrip, Panel, Stack, Slider, Toggle, Button, fmtNum } = Motion;
+const { Sim, Figure, Choice, Btns, Controls, Note, minus } = PF;
 
-const $ = (s) => document.querySelector(s);
-const fmt = (v) => {
-  const r = Math.round(v * 100) / 100;
-  return (r < 0 ? "−" : "") + String(Math.abs(r));
-};
+const fmt = (v) => minus(Math.round(v * 100) / 100);
 const paren = (v) => (v < 0 ? `(${fmt(v)})` : fmt(v));
+const sym = (t, cls = "") => h("span", { class: "sym " + cls }, t);
 
 /* ======================================================================
    Simulation 01 · A Layer as a Matrix
 ====================================================================== */
-(function layerAsMatrix() {
-  const PRESETS = {
-    slides: { W: [[0.5, -1, 2], [1, 0, -0.5]], x: [2, 1, 3], b: [1, -2] },
+function layerSim() {
+  const SLIDES = { W: [[0.5, -1, 2], [1, 0, -0.5]], x: [2, 1, 3], b: [1, -2] };
+  const W = signal(SLIDES.W.map((r) => r.slice())), X = signal(SLIDES.x.map((v) => [v])), Bv = signal(SLIDES.b.map((v) => [v]));
+  const sel = signal(0), k = signal(0), done = signal([false, false]);          // k = products added so far in the selected row
+
+  const bias = (r) => Bv()[r][0];
+  const total = (r) => bias(r) + [0, 1, 2].reduce((t, c) => t + W()[r][c] * X()[c][0], 0);   // z for neuron r
+  const z = (r) => (done()[r] ? total(r) : null);
+  const running = () => !done()[sel()] && k() < 3;
+  const acc = () => (done()[sel()] ? total(sel()) : bias(sel()) + [...Array(k()).keys()].reduce((t, c) => t + W()[sel()][c] * X()[c][0], 0));
+  const macs = () => done().filter(Boolean).length * 3 + (done()[sel()] ? 0 : k());
+
+  const startRow = (r) => { sel.set(r); k.set(0); };
+  const resetRun = () => { done.set([false, false]); startRow(0); };
+  const finishRow = () => { k.set(3); done.update((d) => d.map((v, i) => v || i === sel())); };
+  const step = () => {
+    if (done()[sel()]) { const nxt = done().indexOf(false); if (nxt >= 0) startRow(nxt); return; }
+    k.update((v) => v + 1);
+    if (k() === 3) done.update((d) => d.map((v, i) => v || i === sel()));
   };
-  let W, x, b, sel = 0, k = 0, acc = null, done = [false, false], z = [null, null];
+  const load = (w, x, b) => { W.set(w); X.set(x.map((v) => [v])); Bv.set(b.map((v) => [v])); resetRun(); };
+  const rnd = () => Math.round((Math.random() * 6 - 3) * 2) / 2;                  // −3 … 3 in steps of 0.5
+  const preset = signal("slides");
 
-  const elW = $("#m-W"), elX = $("#m-x"), elB = $("#m-b"), elZ = $("#m-z"), elA = $("#m-a");
+  const zData = computed(() => [0, 1].map((r) => [z(r)]));
+  const aData = computed(() => [0, 1].map((r) => [z(r) === null ? null : Math.max(0, z(r))]));
+  const q = (v) => (v === null ? "?" : fmt(v));
 
-  function numInput(value, onchange) {
-    const i = document.createElement("input");
-    i.type = "number"; i.step = "0.5"; i.className = "num-in"; i.value = value;
-    i.addEventListener("input", () => { const v = parseFloat(i.value); onchange(isNaN(v) ? 0 : v); resetRun(); });
-    return i;
-  }
-  function outBox(id) { const d = document.createElement("div"); d.className = "num-out"; d.id = id; d.textContent = "?"; return d; }
+  const work = h("div", { class: "pf-work", "aria-live": "polite", ".innerHTML": () => {
+    const r = sel(), n = done()[r] ? 3 : k(), terms = [];
+    for (let c = 0; c < n; c++) terms.push(`<span class="${c === n - 1 && !done()[r] ? "new" : "term"}">${paren(W()[r][c])}·${paren(X()[c][0])}</span>`);
+    let line = `<i>z</i><sub>${r + 1}</sub> = ${terms.join(" + ") || "…"}`;
+    if (n > 0) line += ` + ${paren(bias(r))}`;
+    if (done()[r]) line += ` = <span class="new">${fmt(z(r))}</span>`;
+    return line;
+  } });
 
-  function load(p) {
-    W = p.W.map((r) => r.slice()); x = p.x.slice(); b = p.b.slice();
-    elW.innerHTML = ""; elX.innerHTML = ""; elB.innerHTML = ""; elZ.innerHTML = ""; elA.innerHTML = "";
-    W.forEach((row, r) => row.forEach((v, c) => {
-      const i = numInput(v, (nv) => { W[r][c] = nv; }); i.id = `m-w${r}${c}`; elW.appendChild(i);
-    }));
-    x.forEach((v, i) => { const n = numInput(v, (nv) => { x[i] = nv; }); n.id = `m-x${i}`; elX.appendChild(n); });
-    b.forEach((v, r) => {
-      const n = numInput(v, (nv) => { b[r] = nv; }); n.id = `m-b${r}`; elB.appendChild(n);
-      elZ.appendChild(outBox(`m-z${r}`)); elA.appendChild(outBox(`m-a${r}`));
-    });
-    const rows = $("#m-rows"); rows.innerHTML = "";
-    W.forEach((_, r) => {
-      const bt = document.createElement("button"); bt.type = "button"; bt.textContent = `Neuron ${r + 1} (row ${r + 1})`;
-      bt.addEventListener("click", () => { sel = r; startRow(); });
-      rows.appendChild(bt);
-    });
-    resetRun();
-  }
-
-  function resetRun() { done = [false, false]; z = [null, null]; sel = 0; startRow(); }
-
-  function startRow() { k = 0; acc = b[sel]; render(); }
-
-  function macsDone() { return done.filter(Boolean).length * 3 + (done[sel] ? 0 : k); }
-
-  function step() {
-    if (done[sel]) { const nxt = done.indexOf(false); if (nxt < 0) return; sel = nxt; startRow(); return; }
-    acc += W[sel][k] * x[k]; k++;
-    if (k === 3) { done[sel] = true; z[sel] = acc; }
-    render();
-  }
-
-  function render() {
-    document.querySelectorAll("#m-W .num-in, #m-x .num-in, #m-b .num-in").forEach((e) => e.classList.remove("hot", "row-sel"));
-    for (let c = 0; c < 3; c++) $(`#m-w${sel}${c}`).classList.add("row-sel");
-    if (!done[sel] && k < 3) { $(`#m-w${sel}${k}`).classList.add("hot"); $(`#m-x${k}`).classList.add("hot"); }
-    if (!done[sel] && k === 0) $(`#m-b${sel}`).classList.add("hot");
-    document.querySelectorAll("#m-rows button").forEach((bt, r) => bt.classList.toggle("active", r === sel));
-
-    // the work line: z_r = w·x + w·x + w·x + b, built term by term
-    const n = done[sel] ? 3 : k;
-    const terms = [];
-    for (let c = 0; c < n; c++) terms.push(`<span class="${c === n - 1 && !done[sel] ? "new" : "term"}">${paren(W[sel][c])}·${paren(x[c])}</span>`);
-    let line = `z<sub>${sel + 1}</sub> = ${terms.join(" + ") || "…"}`;
-    if (n > 0) line += ` + ${paren(b[sel])}`;
-    if (done[sel]) line += ` = <span class="new">${fmt(z[sel])}</span>`;
-    $("#m-work").innerHTML = line;
-
-    for (let r = 0; r < 2; r++) {
-      const zb = $(`#m-z${r}`), ab = $(`#m-a${r}`);
-      zb.textContent = z[r] === null ? "?" : fmt(z[r]); zb.classList.toggle("done", z[r] !== null);
-      ab.textContent = z[r] === null ? "?" : fmt(Math.max(0, z[r])); ab.classList.toggle("done", z[r] !== null);
-    }
-    $("#m-sel").textContent = `Neuron ${sel + 1}`;
-    $("#m-sel-sub").textContent = `row ${sel + 1} of W`;
-    $("#m-acc").textContent = fmt(done[sel] ? z[sel] : acc);
-    $("#m-acc-sub").textContent = done[sel] ? "row finished" : k === 0 ? "starts at the bias" : `after ${k} of 3 products`;
-    $("#m-macs").textContent = `${macsDone()} / 6`;
-    $("#m-out").textContent = done[sel] ? fmt(Math.max(0, z[sel])) : "—";
-    $("#m-out-sub").textContent = done[sel] ? (z[sel] < 0 ? "negative → 0" : "positive passes") : " ";
-    $("#m-next").disabled = done.every(Boolean);
-  }
-
-  $("#m-next").addEventListener("click", step);
-  $("#m-finish").addEventListener("click", () => { if (done[sel]) return; while (!done[sel]) step(); });
-  $("#m-all").addEventListener("click", () => { for (let r = 0; r < 2; r++) { sel = r; if (!done[r]) { startRow(); while (!done[r]) step(); } } render(); });
-  $("#m-reset").addEventListener("click", resetRun);
-  document.querySelectorAll("#m-presets button").forEach((bt) => bt.addEventListener("click", () => {
-    document.querySelectorAll("#m-presets button").forEach((o) => o.classList.toggle("active", o === bt));
-    if (bt.dataset.preset === "slides") load(PRESETS.slides);
-    else {
-      const rnd = () => Math.round((Math.random() * 6 - 3) * 2) / 2;   // −3 … 3 in steps of 0.5
-      load({ W: [[rnd(), rnd(), rnd()], [rnd(), rnd(), rnd()]], x: [rnd(), rnd(), rnd()], b: [rnd(), rnd()] });
-    }
-  }));
+  const equation = h("div", { class: "pf-eq" },
+    Matrix({ data: W, label: "W", editable: true, cell: 56, highlightRow: sel, onEdit: resetRun }), sym("·"),
+    Matrix({ data: X, label: "x", editable: true, cell: 56, highlightRow: () => (running() ? k() : -1), onEdit: resetRun }), sym("+"),
+    Matrix({ data: Bv, label: "b", editable: true, cell: 56, highlightRow: () => (!done()[sel()] && k() === 0 ? sel() : -1), onEdit: resetRun }), sym("="),
+    Matrix({ data: zData, label: "z", cell: 56, highlightRow: sel, format: q }), sym("ReLU →", "sm"),
+    Matrix({ data: aData, label: "a", cell: 56, highlightRow: sel, format: q }));
 
   // ---- counting the MACs of a whole network ----
+  const net = signal("3, 3, 2");
   const n2 = (v) => v.toLocaleString("en-US");
-  function countNet() {
-    const sizes = $("#m-net").value.split(/[,\s→>-]+/).map((s) => parseInt(s, 10)).filter((v) => v > 0);
-    const t = $("#m-net-table");
-    if (sizes.length < 2) { t.innerHTML = "<tr><td>Enter at least two layer sizes, e.g. 784, 128, 10</td></tr>"; return; }
-    let rows = "<tr><th>Layer</th><th>W shape</th><th>MACs</th></tr>", total = 0;
+  const netTable = h("table", { class: "mk-table", ".innerHTML": () => {
+    const sizes = net().split(/[,\s→>-]+/).map((s) => parseInt(s, 10)).filter((v) => v > 0);
+    if (sizes.length < 2) return "<tr><td>Enter at least two layer sizes, e.g. 784, 128, 10</td></tr>";
+    let rows = "<tr><th>Layer</th><th>W shape</th><th>MACs</th></tr>", sum = 0;
     for (let i = 1; i < sizes.length; i++) {
-      const m = sizes[i - 1] * sizes[i]; total += m;
-      rows += `<tr><td>${i}: ${sizes[i - 1]} → ${sizes[i]}</td><td class="mono">${sizes[i]} × ${sizes[i - 1]}</td><td class="mono">${n2(sizes[i - 1])} × ${n2(sizes[i])} = ${n2(m)}</td></tr>`;
+      const m = sizes[i - 1] * sizes[i]; sum += m;
+      rows += `<tr><td>${i}: ${sizes[i - 1]} → ${sizes[i]}</td><td class="pf-mono">${sizes[i]} × ${sizes[i - 1]}</td><td class="pf-mono">${n2(sizes[i - 1])} × ${n2(sizes[i])} = ${n2(m)}</td></tr>`;
     }
-    rows += `<tr><td><b>Total</b></td><td></td><td class="mono"><b>${n2(total)}</b> per input</td></tr>`;
-    t.innerHTML = rows;
-  }
-  $("#m-net").addEventListener("input", () => { document.querySelectorAll(".net-btn").forEach((o) => o.classList.remove("active")); countNet(); });
-  document.querySelectorAll(".net-btn").forEach((bt) => bt.addEventListener("click", () => {
-    document.querySelectorAll(".net-btn").forEach((o) => o.classList.toggle("active", o === bt));
-    $("#m-net").value = bt.dataset.net.split(",").join(", "); countNet();
-  }));
+    return rows + `<tr><td><b>Total</b></td><td></td><td class="pf-mono"><b>${n2(sum)}</b> per input</td></tr>`;
+  } });
+  const netInput = h("input", { class: "mk-input pf-size", value: "3, 3, 2", "aria-label": "Layer sizes, separated by commas",
+    "@input": (e) => net.set(e.target.value) });
+  const netBtn = (value, label) => Choice({ label, on: () => net().replace(/\s/g, "") === value, onClick: () => { net.set(value.split(",").join(", ")); netInput.value = net(); } });
 
-  load(PRESETS.slides);
-  countNet();
-})();
+  return Sim({
+    id: "sim-matrix", eyebrow: "Simulation 01 · A Layer as a Matrix", title: "Each row of W is one neuron",
+    lede: html`Pick a neuron, then press <b>Next MAC</b>: each step multiplies one weight by one input and adds it to the running sum. Edit any number and watch the result change.`,
+    children: [
+      Btns(Choice({ label: "Slides example", on: () => preset() === "slides", onClick: () => { preset.set("slides"); load(SLIDES.W.map((r) => r.slice()), SLIDES.x, SLIDES.b); } }),
+           Choice({ label: "Random numbers", on: () => preset() === "random", onClick: () => { preset.set("random"); load([[rnd(), rnd(), rnd()], [rnd(), rnd(), rnd()]], [rnd(), rnd(), rnd()], [rnd(), rnd()]); } })),
+      Figure([equation, work]),
+      StatStrip({ items: [
+        { label: "Selected", value: () => `Neuron ${sel() + 1}`, sub: () => `row ${sel() + 1} of W` },
+        { label: "Running sum", value: () => fmt(acc()), sub: () => (done()[sel()] ? "row finished" : k() === 0 ? "starts at the bias" : `after ${k()} of 3 products`) },
+        { label: "MACs done", value: () => `${macs()} / 6`, sub: "rows × columns" },
+        { label: "Output a = ReLU(z)", value: () => (done()[sel()] ? fmt(Math.max(0, z(sel()))) : "—"),
+          sub: () => (done()[sel()] ? (z(sel()) < 0 ? "negative → 0" : "positive passes") : " ") },
+      ] }),
+      Controls(
+        Panel({ title: "1. Step through the layer", children: Stack({ gap: 12, children: [
+          Btns(...[0, 1].map((r) => Choice({ label: `Neuron ${r + 1} (row ${r + 1})`, on: () => sel() === r, onClick: () => startRow(r) }))),
+          Btns(Button({ label: "Next MAC", variant: "primary", onClick: step, disabled: () => done().every(Boolean) }),
+               Button({ label: "Finish this row", onClick: () => { if (!done()[sel()]) finishRow(); } }),
+               Button({ label: "Whole layer", onClick: () => { done.set([true, true]); sel.set(1); k.set(3); } }),
+               Button({ label: "Reset", variant: "ghost", onClick: resetRun })),
+        ] }) }),
+        Panel({ title: "2. Count the MACs of a network", children: Stack({ gap: 10, children: [
+          Btns(netBtn("3,3,2", "3 → 3 → 2"), netBtn("784,128,10", "784 → 128 → 10")), netInput, netTable] }) })),
+    ],
+  });
+}
 
 /* ======================================================================
-   Simulation 02 · Convolution (ported from the reviewed convolution visualizer:
-   window stepping, products, running sum, editable kernel; any kernel change
-   clears the stored outputs so the map never mixes kernels)
+   Simulation 02 · Convolution (window stepping, products, running sum, editable kernel;
+   any kernel change clears the stored outputs so the map never mixes kernels)
 ====================================================================== */
-(function convolution() {
+function convSim() {
   const KERNELS = {
-    sobel: { k: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], abs: true, shift: 0 },
-    blur: { k: [[1, 2, 1], [2, 4, 2], [1, 2, 1]], abs: false, shift: 4 },
-    sharpen: { k: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]], abs: false, shift: 0 },
+    sobel: { name: "Sobel (edges)", k: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], abs: true, shift: 0 },
+    blur: { name: "Blur", k: [[1, 2, 1], [2, 4, 2], [1, 2, 1]], abs: false, shift: 4 },
+    sharpen: { name: "Sharpen", k: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]], abs: false, shift: 0 },
   };
   const IMAGES = {
-    // a handwritten-style 7: 0 = empty, 255 = full ink
-    seven: [
-      [0, 255, 255, 255, 255, 255, 255, 40],
-      [0, 0, 0, 0, 90, 255, 255, 0],
-      [0, 0, 0, 0, 255, 255, 60, 0],
-      [0, 0, 0, 120, 255, 200, 0, 0],
-      [0, 0, 0, 255, 255, 0, 0, 0],
-      [0, 0, 80, 255, 210, 0, 0, 0],
-      [0, 0, 255, 255, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0, 0, 0, 0],
-    ],
-    // the slides' hand-computed patch sits in the centre: its window gives 195 with Sobel
-    patch: [
-      [28, 30, 38, 66, 72],
-      [29, 30, 40, 70, 76],
-      [33, 35, 45, 90, 92],
-      [29, 30, 50, 75, 78],
-      [27, 31, 47, 72, 75],
-    ],
+    seven: { name: "Image: handwritten 7", px: [      // 0 = empty, 255 = full ink
+      [0, 255, 255, 255, 255, 255, 255, 40], [0, 0, 0, 0, 90, 255, 255, 0], [0, 0, 0, 0, 255, 255, 60, 0], [0, 0, 0, 120, 255, 200, 0, 0],
+      [0, 0, 0, 255, 255, 0, 0, 0], [0, 0, 80, 255, 210, 0, 0, 0], [0, 0, 255, 255, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0]] },
+    patch: { name: "Image: the patch from the slides", px: [   // the slides' hand-computed patch: its centre window gives 195 with Sobel
+      [28, 30, 38, 66, 72], [29, 30, 40, 70, 76], [33, 35, 45, 90, 92], [29, 30, 50, 75, 78], [27, 31, 47, 72, 75]] },
   };
+  const img = signal("seven"), kern = signal("sobel"), padOn = signal(true), absOn = signal(true), shift = signal(0);
+  const K = signal(KERNELS.sobel.k.map((r) => r.slice()));
+  const idx = signal(0), raw = signal([]), auto = signal(false);
+  let timer = null;
 
-  let img = "seven", kern = "sobel", K, absOn, shift, padOn = true;
-  let src, outH, outW, raw, idx = 0, timer = null;
-
-  const post = (s) => Math.min(255, Math.max(0, (absOn ? Math.abs(s) : s) >> shift));
-  const shade = (v) => { const g = 255 - v; return { bg: `rgb(${g},${g},${g})`, fg: v > 120 ? "#fff" : "#111827" }; };
-
-  function build() {
-    const im = IMAGES[img], H = im.length, W = im[0].length;
-    src = padOn
-      ? Array.from({ length: H + 2 }, (_, r) => Array.from({ length: W + 2 }, (_, c) =>
-          r === 0 || c === 0 || r === H + 1 || c === W + 1 ? null : im[r - 1][c - 1]))
-      : im.map((row) => row.slice());
-    outH = src.length - 2; outW = src[0].length - 2;
-    raw = Array.from({ length: outH }, () => Array(outW).fill(null));
-    idx = Math.min(idx, outH * outW - 1);
-    $("#c-in-title").textContent = padOn ? `Input ${H} × ${W}, padded to ${H + 2} × ${W + 2}` : `Input ${H} × ${W}, no padding`;
-    $("#c-out-title").textContent = `Output ${outH} × ${outW}`;
-    $("#c-pad").textContent = `Zero padding: ${padOn ? "on" : "off"}`;
-    $("#c-pad").classList.toggle("active", padOn);
-    drawKernel();
-    render();
-  }
-
-  function setKernel(name) {
-    kern = name; K = KERNELS[name].k.map((r) => r.slice());
-    absOn = KERNELS[name].abs; shift = KERNELS[name].shift;
-    $("#c-abs").checked = absOn; $("#c-shift").value = shift; $("#c-shift-val").textContent = shift;
-    document.querySelectorAll("#c-kernels button").forEach((b) => b.classList.toggle("active", b.dataset.k === name));
-    clearOut(); drawKernel(); render();
-  }
-
-  function drawKernel() {
-    const el = $("#c-k"); el.innerHTML = "";
-    K.forEach((row, r) => row.forEach((v, c) => {
-      const i = document.createElement("input");
-      i.type = "number"; i.step = "1"; i.className = "num-in kin"; i.value = v;
-      i.addEventListener("input", () => {
-        K[r][c] = parseInt(i.value, 10) || 0;
-        document.querySelectorAll("#c-kernels button").forEach((b) => b.classList.remove("active"));
-        clearOut(); render();
-      });
-      el.appendChild(i);
-    }));
-  }
-
-  function clearOut() { if (raw) raw.forEach((row) => row.fill(null)); }
-
-  function windowSum(r, c) {
-    let s = 0;
-    const lines = [];
+  const src = computed(() => {
+    const im = IMAGES[img()].px, H = im.length, Wd = im[0].length;
+    return padOn() ? Array.from({ length: H + 2 }, (_, r) => Array.from({ length: Wd + 2 }, (_, c) =>
+      r === 0 || c === 0 || r === H + 1 || c === Wd + 1 ? null : im[r - 1][c - 1])) : im.map((row) => row.slice());
+  });
+  const outH = () => src().length - 2, outW = () => src()[0].length - 2;
+  const blank = () => Array.from({ length: outH() }, () => Array(outW()).fill(null));
+  const post = (s) => Math.min(255, Math.max(0, (absOn() ? Math.abs(s) : s) >> shift()));
+  const windowSum = (r, c) => {
+    let s = 0; const lines = [];
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-      const a = src[r + i][c + j] ?? 0, w = K[i][j], p = a * w;
-      s += p;
-      lines.push({ a, w, p, s });
+      const a = src()[r + i][c + j] ?? 0, w = K()[i][j], p = a * w;
+      s += p; lines.push({ a, w, p, s });
     }
     return { s, lines };
-  }
+  };
+  const pos = () => [Math.floor(idx() / outW()), idx() % outW()];
+  const clearOut = () => raw.set(blank());
+  const store = (r, c) => raw.update((g) => g.map((row, i) => (i === r ? row.map((v, j) => (j === c ? windowSum(r, c).s : v)) : row)));
+  const computeCurrent = () => store(...pos());
+  const stopAuto = () => { if (timer) { clearInterval(timer); timer = null; } auto.set(false); };
+  const rebuild = () => { stopAuto(); idx.set(0); clearOut(); };                   // a new image or padding: a new grid of outputs
+  const next = () => { computeCurrent(); idx.set((idx() + 1) % (outH() * outW())); computeCurrent(); };
+  const goTo = (i) => { idx.set(i); computeCurrent(); };
+  clearOut();
 
-  function computeCurrent() { const r = Math.floor(idx / outW), c = idx % outW; raw[r][c] = windowSum(r, c).s; }
+  const setKernel = (name) => {
+    stopAuto(); kern.set(name); K.set(KERNELS[name].k.map((r) => r.slice()));
+    absOn.set(KERNELS[name].abs); shift.set(KERNELS[name].shift); clearOut();
+  };
+  const filled = computed(() => raw().flat().filter((v) => v !== null).length);
+  const cur = computed(() => windowSum(...pos()));
 
-  function render() {
-    const r0 = Math.floor(idx / outW), c0 = idx % outW;
-    // input grid
-    const inEl = $("#c-in"); inEl.innerHTML = ""; inEl.style.gridTemplateColumns = `repeat(${src[0].length}, 36px)`;
-    src.forEach((row, r) => row.forEach((v, c) => {
-      const d = document.createElement("div");
-      d.className = "px" + (v === null ? " pad" : "");
-      if (v === null) d.textContent = "0";
-      else { const sh = shade(v); d.style.background = sh.bg; d.style.color = sh.fg; d.textContent = v; }
-      if (r >= r0 && r < r0 + 3 && c >= c0 && c < c0 + 3) d.classList.add("win");
-      inEl.appendChild(d);
-    }));
-    // output grid
-    const outEl = $("#c-out"); outEl.innerHTML = ""; outEl.style.gridTemplateColumns = `repeat(${outW}, 36px)`;
-    let filled = 0;
-    raw.forEach((row, r) => row.forEach((s, c) => {
-      const d = document.createElement("div");
-      d.className = "px out" + (r === r0 && c === c0 ? " cur" : "");
-      if (s === null) { d.classList.add("empty"); d.textContent = "?"; }
-      else { filled++; const v = post(s), sh = shade(v); d.style.background = sh.bg; d.style.color = sh.fg; d.textContent = v; }
-      d.title = `window (${r + 1}, ${c + 1})`;
-      d.addEventListener("click", () => { stopAuto(); idx = r * outW + c; computeCurrent(); render(); });
-      outEl.appendChild(d);
-    }));
-    // current window: products and running sum
-    const { s, lines } = windowSum(r0, c0);
-    $("#c-prods").innerHTML = lines.map((l, i) =>
-      `${String(l.a).padStart(4)} × ${fmt(l.w).padStart(3)} = ${fmt(l.p).padStart(6)}    sum ${fmt(l.s).padStart(7)}`)
-      .join("\n") + `\n\n<span class="cur">raw sum = ${fmt(s)}</span>`;
-    const a1 = absOn ? Math.abs(s) : s, a2 = a1 >> shift, a3 = Math.min(255, Math.max(0, a2));
-    $("#c-pipe").innerHTML =
-      `<div class="stage"><small>raw sum</small>${fmt(s)}</div><span class="arrow">→</span>` +
-      `<div class="stage"><small>${absOn ? "abs" : "abs off"}</small>${fmt(a1)}</div><span class="arrow">→</span>` +
-      `<div class="stage"><small>&gt;&gt; ${shift}</small>${fmt(a2)}</div><span class="arrow">→</span>` +
-      `<div class="stage final"><small>clamp 0…255</small>${a3}</div>`;
-    $("#c-pos").textContent = `(${r0 + 1}, ${c0 + 1})`;
-    $("#c-raw").textContent = fmt(s);
-    $("#c-pix").textContent = a3;
-    $("#c-macs").textContent = (filled * 9).toLocaleString("en-US");
-    $("#c-macs-sub").textContent = `9 × ${filled} of ${outH * outW} output pixels`;
-  }
+  const inShade = (v) => (v === null ? "var(--g1)" : `rgb(${255 - v},${255 - v},${255 - v})`);
+  const outData = computed(() => raw().map((row) => row.map((s) => (s === null ? null : post(s)))));
+  const inGrid = CellGrid({ data: src, size: 36, showValues: true, shade: inShade, format: (v) => (v === null ? "0" : fmtNum(v)),
+    window: () => { const [r, c] = pos(); return { r, c, h: 3, w: 3 }; } });
+  const outGrid = CellGrid({ data: outData, size: 36, showValues: true, shade: inShade, format: (v) => (v === null ? "?" : fmtNum(v)),
+    window: () => { const [r, c] = pos(); return { r, c, h: 1, w: 1 }; },
+    onCellClick: (r, c) => { stopAuto(); goTo(r * outW() + c); } });
 
-  function next() { computeCurrent(); idx = (idx + 1) % (outH * outW); computeCurrent(); render(); }
-  function stopAuto() { if (timer) { clearInterval(timer); timer = null; $("#c-auto").textContent = "Auto-play"; } }
+  const prods = h("pre", { class: "pf-prods", ".innerHTML": () => cur().lines.map((l) =>
+    `${String(l.a).padStart(4)} × ${fmt(l.w).padStart(3)} = ${fmt(l.p).padStart(6)}    sum ${fmt(l.s).padStart(7)}`).join("\n") +
+    `\n\n<span class="cur">raw sum = ${fmt(cur().s)}</span>` });
+  const pipe = h("div", { class: "pf-pipe", ".innerHTML": () => {
+    const s = cur().s, a1 = absOn() ? Math.abs(s) : s, a2 = a1 >> shift(), a3 = Math.min(255, Math.max(0, a2));
+    const stage = (label, v, cls = "") => `<div class="stage ${cls}"><small>${label}</small>${v}</div>`;
+    return [stage("raw sum", fmt(s)), stage(absOn() ? "abs" : "abs off", fmt(a1)), stage(`&gt;&gt; ${shift()}`, fmt(a2)), stage("clamp 0…255", a3, "final")].join('<span class="arrow">→</span>');
+  } });
 
-  $("#c-next").addEventListener("click", () => { stopAuto(); next(); });
-  $("#c-prev").addEventListener("click", () => { stopAuto(); idx = (idx - 1 + outH * outW) % (outH * outW); computeCurrent(); render(); });
-  $("#c-auto").addEventListener("click", () => {
-    if (timer) { stopAuto(); return; }
-    $("#c-auto").textContent = "Stop";
-    timer = setInterval(next, 450);
+  return Sim({
+    id: "sim-conv", eyebrow: "Simulation 02 · Convolution", title: "One small kernel, reused at every pixel",
+    lede: "The 3 × 3 window slides over the image. At each position: nine multiplies, one sum, then post-processing turns the sum into a pixel (0 to 255). Edit any kernel weight and watch how the output changes.",
+    children: [
+      Btns(...Object.entries(KERNELS).map(([id, kd]) => Choice({ label: kd.name, on: () => kern() === id, onClick: () => setKernel(id) }))),
+      Btns(...Object.entries(IMAGES).map(([id, im]) => Choice({ label: im.name, on: () => img() === id, onClick: () => { img.set(id); rebuild(); } })),
+           Choice({ label: () => `Zero padding: ${padOn() ? "on" : "off"}`, on: padOn, onClick: () => { padOn.update((v) => !v); rebuild(); } })),
+      Figure(h("div", { class: "pf-conv clickable" },
+        h("div", {}, h("div", { class: "pf-colhead" }, () => (padOn() ? `Input ${IMAGES[img()].px.length} × ${IMAGES[img()].px[0].length}, padded to ${src().length} × ${src()[0].length}` : `Input ${src().length} × ${src()[0].length}, no padding`)), inGrid),
+        h("div", {}, h("div", { class: "pf-colhead" }, "Kernel (9 weights)"),
+          Matrix({ data: K, editable: true, cell: 54, onEdit: () => { stopAuto(); kern.set(null); clearOut(); } })),
+        h("div", { class: "out" }, h("div", { class: "pf-colhead" }, () => `Output ${outH()} × ${outW()}`), outGrid))),
+      StatStrip({ items: [
+        { label: "Window", value: () => `(${pos()[0] + 1}, ${pos()[1] + 1})`, sub: "click any output pixel" },
+        { label: "Raw sum", value: () => fmt(cur().s), sub: "9 products added" },
+        { label: "Output pixel", value: () => String(post(cur().s)), sub: "after post-processing" },
+        { label: "MACs so far", value: () => (filled() * 9).toLocaleString("en-US"), sub: () => `9 × ${filled()} of ${outH() * outW()} output pixels` },
+      ] }),
+      Btns(Button({ label: "Previous window", onClick: () => { stopAuto(); goTo((idx() - 1 + outH() * outW()) % (outH() * outW())); } }),
+           Button({ label: "Next window", variant: "primary", onClick: () => { stopAuto(); next(); } }),
+           Button({ label: () => (auto() ? "Stop" : "Auto-play"), onClick: () => { if (timer) { stopAuto(); return; } auto.set(true); timer = setInterval(next, 450); } }),
+           Button({ label: "Fill the whole output", onClick: () => { stopAuto(); raw.set(blank().map((row, r) => row.map((_, c) => windowSum(r, c).s))); } }),
+           Button({ label: "Clear output", variant: "ghost", onClick: () => { stopAuto(); clearOut(); } })),
+      Controls(
+        Panel({ title: "1. Multiply and accumulate", children: prods }),
+        Panel({ title: "2. Post-processing", children: Stack({ gap: 12, children: [
+          Toggle({ label: "Absolute value first", value: absOn }),
+          PF.Big(Slider({ label: "Right shift", min: 0, max: 4, step: 1, value: shift })),
+          pipe,
+          Note(html`Integers only: <span class="pf-mono">&gt;&gt;</span> rounds down, then clamp keeps 0 to 255.`)] }) })),
+    ],
   });
-  $("#c-fill").addEventListener("click", () => {
-    stopAuto();
-    for (let r = 0; r < outH; r++) for (let c = 0; c < outW; c++) raw[r][c] = windowSum(r, c).s;
-    render();
-  });
-  $("#c-clear").addEventListener("click", () => { stopAuto(); clearOut(); render(); });
-  $("#c-abs").addEventListener("change", (e) => { absOn = e.target.checked; render(); });
-  $("#c-shift").addEventListener("input", (e) => { shift = +e.target.value; $("#c-shift-val").textContent = shift; render(); });
-  $("#c-pad").addEventListener("click", () => { stopAuto(); padOn = !padOn; idx = 0; build(); });
-  document.querySelectorAll("#c-kernels button").forEach((b) => b.addEventListener("click", () => { stopAuto(); setKernel(b.dataset.k); }));
-  document.querySelectorAll("#c-images button[data-img]").forEach((b) => b.addEventListener("click", () => {
-    stopAuto(); img = b.dataset.img; idx = 0;
-    document.querySelectorAll("#c-images button[data-img]").forEach((o) => o.classList.toggle("active", o === b));
-    build();
-  }));
+}
 
-  K = KERNELS.sobel.k.map((r) => r.slice()); absOn = true; shift = 0;
-  build();
-  setKernel("sobel");
-})();
+PF.start(() => PF.Page({
+  root: "../../", sub: "Session 02 · Interactive Lab",
+  nav: [{ id: "sim-matrix", label: "1. Layer as a Matrix" }, { id: "sim-conv", label: "2. Convolution" }],
+  hero: { eyebrow: "Session 02 · Interactive Lab", title: "From layers to convolution",
+          lede: "Step through every multiply-accumulate yourself: first a whole layer, then a small kernel sliding over an image." },
+  footer: html`<span>Session 02</span>`,
+  sims: [layerSim(), convSim()],
+}));
