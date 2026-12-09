@@ -1,4 +1,4 @@
-/* motion-kit 2.2.0 @cc78388 (theme: ieee-guc). Generated. */
+/* motion-kit 2.2.0 @2f29191 (theme: ieee-guc). Generated. */
 /* Theme: IEEE GUC Student Branch, Hardware for AI. White with the IEEE blue the members know, plus the logo and
    cover photo; the same Textbook structure as every theme. */
 :root {
@@ -74,6 +74,10 @@
 :where(:root) {
   --font-serif: "MK Serif", Cambria, Georgia, serif;
   --font-mono: "MK Mono", Consolas, "Cascadia Mono", monospace;
+  /* font roles (Motion.fonts() or a theme.css sets them): --font is body text, --font-mono code and data;
+     headings and math (variables, matrix and schematic labels) start as the serif, the Textbook look */
+  --mk-font-heading: var(--font-serif);
+  --mk-font-math: var(--font-serif);
   --mk-ink: var(--ink);
   --mk-ink-muted: var(--muted);
   --mk-accent: var(--blue);
@@ -113,7 +117,7 @@
 :is(#stage, .mk-stage) .e { position: absolute; left: 0; top: 0; white-space: nowrap; }
 
 /* chrome */
-:is(#stage, .mk-stage) .title { font-family: var(--font-serif); font-size: 54px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+:is(#stage, .mk-stage) .title { font-family: var(--mk-font-heading); font-size: 54px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
 
 /* text */
 :is(#stage, .mk-stage) .sub { font-size: 30px; color: var(--mk-ink-muted); }
@@ -133,7 +137,7 @@
 :is(#stage, .mk-stage) .num { font-size: 46px; font-variant-numeric: tabular-nums; }
 :is(#stage, .mk-stage) .work { font-size: 42px; font-variant-numeric: tabular-nums; }
 :is(#stage, .mk-stage) .op { font-size: 40px; color: var(--ink); }
-:is(#stage, .mk-stage) .lab { font-size: 40px; font-style: italic; font-weight: 700; color: var(--blue); font-family: var(--font-serif); }
+:is(#stage, .mk-stage) .lab { font-size: 40px; font-style: italic; font-weight: 700; color: var(--blue); font-family: var(--mk-font-math); }
 :is(#stage, .mk-stage) .ph { color: var(--g2); }
 :is(#stage, .mk-stage) .act { color: var(--blue); font-weight: 700; }
 :is(#stage, .mk-stage) .res { color: var(--blue); font-weight: 700; }
@@ -169,7 +173,7 @@
 
 /* hand-drawn parts (SVG text or lines, so the outline can be drawn) */
 :is(#stage, .mk-stage) .sv { display: block; overflow: visible; }
-:is(#stage, .mk-stage) .sv text { font-family: var(--font-serif); fill: var(--ink); stroke: var(--ink); stroke-width: 0.9;
+:is(#stage, .mk-stage) .sv text { font-family: var(--mk-font-math); fill: var(--ink); stroke: var(--ink); stroke-width: 0.9;
            stroke-opacity: 0; stroke-dasharray: 600; stroke-dashoffset: 0; }
 :is(#stage, .mk-stage) .lines line, :is(#stage, .mk-stage) .lines path { stroke-dasharray: 1600; stroke-dashoffset: 0; }
 
@@ -189,9 +193,9 @@
    Components and widgets. One accent (--blue), hairline borders, no gradients or pills.
    Use class "mk-app" on a container (or body) for the base typography. */
 .mk-app { background: var(--mk-surface); font-family: var(--font); color: var(--ink); line-height: 1.5; -webkit-font-smoothing: antialiased; }
-.mk-app h1 { font-family: var(--font-serif); font-weight: 600; letter-spacing: -0.01em; font-size: clamp(28px, 4vw, 42px); line-height: 1.1; margin: 0 0 8px; }
-.mk-app h2 { font-family: var(--font-serif); font-weight: 600; font-size: 24px; margin: 0 0 6px; }
-.mk-app h3 { font-family: var(--font-serif); font-weight: 600; }
+.mk-app h1 { font-family: var(--mk-font-heading); font-weight: 600; letter-spacing: -0.01em; font-size: clamp(28px, 4vw, 42px); line-height: 1.1; margin: 0 0 8px; }
+.mk-app h2 { font-family: var(--mk-font-heading); font-weight: 600; font-size: 24px; margin: 0 0 6px; }
+.mk-app h3 { font-family: var(--mk-font-heading); font-weight: 600; }
 .mk-app .mk-muted { color: var(--muted); }
 .mk-app a { color: var(--blue); }
 
@@ -281,7 +285,7 @@
 /* Textbook structure: sections are separated by hairline rules, not boxed into cards */
 .mk-panel { background: transparent; border: 0; border-top: 1px solid var(--mk-line); border-radius: 0; padding: 14px 0 0; }
 .mk-panel-accent { border-top-color: var(--mk-line); }
-.mk-panel-title { font-family: var(--font-serif); font-size: 19px; font-weight: 600; color: var(--ink); margin: 0 0 10px; }
+.mk-panel-title { font-family: var(--mk-font-heading); font-size: 19px; font-weight: 600; color: var(--ink); margin: 0 0 10px; }
 @media (max-width: 720px) { .mk-split, .mk-grid-collapse { grid-template-columns: minmax(0, 1fr) !important; } }
 
 /* overlays */
@@ -312,7 +316,7 @@
 /* widgets */
 .mk-token { font-family: var(--font); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--mk-accent); display: inline-block; }
 .mk-matrix-wrap { display: inline-grid; justify-items: center; align-content: start; gap: 4px; }
-.mk-matrix-label { font-family: var(--font-serif); font-style: italic; font-weight: 700; color: var(--blue); font-size: 22px; }
+.mk-matrix-label { font-family: var(--mk-font-math); font-style: italic; font-weight: 700; color: var(--blue); font-size: 22px; }
 .mk-matrix { display: grid; gap: 4px; padding: 4px 10px; border-left: 3px solid var(--ink); border-right: 3px solid var(--ink); border-radius: 4px; }
 .mk-mcell { box-sizing: border-box; display: grid; place-items: center; text-align: center; font: 600 17px var(--font-mono);
             border: 1.5px solid transparent; border-radius: 6px; background: var(--mk-surface-raised); color: var(--ink); width: 100%;
@@ -333,7 +337,7 @@ input.mk-mcell::-webkit-inner-spin-button, input.mk-mcell::-webkit-outer-spin-bu
 .mk-window { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 3px solid var(--blue); border-radius: 3px; pointer-events: none;
              transition: transform .3s var(--mk-ease-in-out), opacity .2s; }
 .mk-eq { display: inline-block; vertical-align: middle; }
-.mk-eq .sv text, .mk-eq .sv { font-family: var(--font-serif); }
+.mk-eq .sv text, .mk-eq .sv { font-family: var(--mk-font-math); }
 .mk-eq .sv text { fill: var(--ink); stroke: var(--ink); stroke-width: .9; stroke-opacity: 0; stroke-dasharray: 600; }
 .mk-network .mk-wire { stroke: var(--g2); stroke-width: 1.5; stroke-dasharray: 1600; }
 .mk-network .mk-node { fill: var(--mk-surface); stroke: var(--ink); stroke-width: 2.5; transition: fill .2s, stroke .2s; }
@@ -358,7 +362,7 @@ input.mk-mcell::-webkit-inner-spin-button, input.mk-mcell::-webkit-outer-spin-bu
    data = tabular figures; maths variables = serif italic (.mk-var / Var()); the answer = .mk-result ---- */
 .mk-app h1, .mk-app h2, .mk-app h3, .mk-panel-title { text-wrap-style: balance; }
 .mk-app p { text-wrap-style: pretty; }   /* style only: never overrides a nowrap */
-.mk-var { font-family: var(--font-serif); font-style: italic; font-weight: inherit; letter-spacing: 0; }
+.mk-var { font-family: var(--mk-font-math); font-style: italic; font-weight: inherit; letter-spacing: 0; }
 .mk-var sub, .mk-app sub { font-size: 70%; vertical-align: -0.25em; line-height: 0; font-style: normal; }
 .mk-result { font-size: 34px; line-height: 1.1; font-weight: 700; color: var(--mk-accent); font-variant-numeric: tabular-nums; }
 .mk-result-line { display: flex; align-items: baseline; gap: .35em; font-size: 24px; margin: 4px 0; }
@@ -375,7 +379,7 @@ input.mk-mcell[aria-invalid="true"] { border-color: var(--mk-annotation); }
 .mk-sch { overflow: visible; display: block; }
 .mk-sch path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
                stroke-dasharray: 1600; stroke-dashoffset: 0; transition: stroke .25s, stroke-width .25s; }
-.mk-sch text { font-family: var(--font-serif); fill: var(--ink); stroke: var(--ink); stroke-width: .8;
+.mk-sch text { font-family: var(--mk-font-math); fill: var(--ink); stroke: var(--ink); stroke-width: .8;
                stroke-opacity: 0; stroke-dasharray: 600; stroke-dashoffset: 0; transition: fill .25s; }
 .mk-sch .sch-val { fill: var(--muted, #4b5563); }
 .mk-sch .sch-dot { fill: var(--ink); stroke: none; }

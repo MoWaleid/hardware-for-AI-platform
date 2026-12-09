@@ -69,17 +69,23 @@
   };
 
   /* A canvas that redraws when a signal read by draw(ctx, W, H) changes. Sharp on a high-density screen. */
-  P.Canvas = ({ width, height, draw, label, cls = "pf-plot" }) => {
+  P.Canvas = ({ width, height, draw, label, cls = "pf-plot", fluid = false }) => {
     const c = document.createElement("canvas");
     c.className = cls; c.setAttribute("role", "img"); c.setAttribute("aria-label", label);
     const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-    c.width = width * dpr; c.height = height * dpr;
-    c.style.aspectRatio = `${width} / ${height}`;
     const ctx = c.getContext("2d");
+    const wrap = h("div", { class: "pf-scroll" + (fluid ? " fluid" : "") }, c);
+    const narrow = signal(false);                         // a fluid plot is redrawn smaller and taller on a phone, so its text keeps a readable size
+    if (fluid) new ResizeObserver(() => { const x = wrap.getBoundingClientRect().width, n = x > 0 && x < 640; if (n !== narrow.peek()) narrow.set(n); }).observe(wrap);
     const fonts = signal(0);                              // the kit's fonts load on first use: draw again once they have
     Promise.all([document.fonts.load("600 13px 'MK Mono'"), document.fonts.load("700 14px 'MK Sans'")]).then(() => fonts.set(1));
-    effect(() => { fonts(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, width, height); draw(ctx, width, height); });
-    return c;
+    effect(() => {
+      fonts();
+      const W = narrow() ? 480 : width, H = narrow() ? Math.round(480 * height / width * 1.3) : height;
+      c.width = W * dpr; c.height = H * dpr; c.style.aspectRatio = `${W} / ${H}`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); draw(ctx, W, H);
+    });
+    return wrap;
   };
 
   /* ---- the page shell: top bar, hero, view, footer ---- */

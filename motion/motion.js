@@ -1,4 +1,4 @@
-/* motion-kit 2.2.0 @cc78388 (theme: ieee-guc). Generated: change motion-kit, then vendor. */
+/* motion-kit 2.2.0 @2f29191 (theme: ieee-guc). Generated: change motion-kit, then vendor. */
 /* Theme: IEEE GUC Student Branch, Hardware for AI. Asset paths are relative to this file. */
 window.DECK_THEME = {
   assetBase: new URL(".", document.currentScript.src).href,
@@ -169,7 +169,45 @@ function palette(p, el = document.documentElement) {
   return low;
 }
 
-Object.assign(Motion, { didYouMean, checkKeys, checkTimeline, token, tokens: TOKENS, palette });
+// Fonts by role, for a whole page or one element (an app, a slide, a panel): Motion.fonts("modern"),
+// Motion.fonts({ heading: "sans" }, slideNode), Motion.fonts({ body: "IBM Plex Sans" }).
+//   roles:   heading (titles, h1-h3, panel titles), body (text and controls), math (variables, matrix and
+//            schematic labels), mono (code, numbers in cells)
+//   values:  "sans" | "serif" | "mono" (the bundled fonts, which work offline), or any CSS family, which
+//            falls back to the role's bundled font when it isn't installed (load it yourself with @font-face)
+//   presets: textbook (serif headings and math, sans body: the default), modern (sans headings, serif math),
+//            book (serif everywhere but code), sans (one sans family everywhere but code)
+const FONT_STACKS = { sans: '"MK Sans", "Segoe UI", Arial, sans-serif', serif: '"MK Serif", Cambria, Georgia, serif',
+                      mono: '"MK Mono", Consolas, "Cascadia Mono", monospace' };
+const FONT_ROLES = { heading: "--mk-font-heading", body: "--font", math: "--mk-font-math", mono: "--font-mono" };
+const FONT_PRESETS = {
+  textbook: { heading: "serif", body: "sans", math: "serif", mono: "mono" },
+  modern:   { heading: "sans",  body: "sans", math: "serif", mono: "mono" },
+  book:     { heading: "serif", body: "serif", math: "serif", mono: "mono" },
+  sans:     { heading: "sans",  body: "sans", math: "sans",  mono: "mono" },
+};
+function fonts(spec, el = document.documentElement) {
+  if (typeof spec === "string") spec = { preset: spec };
+  checkKeys("fonts", spec, ["preset", ...Object.keys(FONT_ROLES)]);
+  if (spec.preset && !FONT_PRESETS[spec.preset]) {
+    const near = didYouMean(spec.preset, Object.keys(FONT_PRESETS));
+    failLoud(`fonts: unknown preset "${spec.preset}"${near ? ` (did you mean "${near}"?)` : ""}. Presets: ${Object.keys(FONT_PRESETS).join(", ")}`);
+  }
+  const roles = { ...(spec.preset ? FONT_PRESETS[spec.preset] : {}) };
+  for (const k of Object.keys(FONT_ROLES)) if (spec[k] != null) roles[k] = spec[k];
+  const stack = (role, v) => {
+    if (FONT_STACKS[v]) return FONT_STACKS[v];
+    if (typeof v !== "string" || !v.trim()) failLoud(`fonts: ${role} needs "sans", "serif", "mono" or a font family name`);
+    const fallback = FONT_STACKS[FONT_PRESETS.textbook[role]];
+    return /[,"']/.test(v) ? `${v}, ${fallback}` : `"${v.trim()}", ${fallback}`;   // a full stack is kept as given
+  };
+  for (const k in roles) el.style.setProperty(FONT_ROLES[k], stack(k, roles[k]));
+  if ("body" in roles && el !== document.documentElement) el.style.fontFamily = "var(--font)";   // inherited text follows
+  return roles;
+}
+
+Object.assign(Motion, { didYouMean, checkKeys, checkTimeline, token, tokens: TOKENS, palette, fonts,
+                        fontPresets: Object.keys(FONT_PRESETS) });
 
 
 /* ==== core/reactive.js ==== */
@@ -1991,13 +2029,15 @@ function getStage() {
 
 // Slide(title) adds the title, rule, logo and page number. Slide(null) leaves the title to you.
 // {cover: true} is a bare slide. {handout: [k, …]} lists the steps shown by check --sheet.
+// {fonts: "modern" | {heading, body, math, mono}} sets this slide's fonts (see Motion.fonts).
 function Slide(title, opt = {}) {
   const node = document.createElement("section");
   node.className = "slide";
   getStage().appendChild(node);
-  checkKeys(`Slide("${title}")`, opt, ["cover", "handout", "notes"]);
+  checkKeys(`Slide("${title}")`, opt, ["cover", "handout", "notes", "fonts"]);
   const s = { node, nodes: {}, init: {}, steps: [], layouts: [], handout: opt.handout || null, notes: opt.notes || "" };
   deckSlides.push(s);
+  if (opt.fonts) fonts(opt.fonts, node);                 // this slide's own font mix
   if (!opt.cover) {
     const rule = document.createElement("div"); rule.className = "rule"; node.appendChild(rule);
     if (THEME.logo) {
@@ -2023,13 +2063,14 @@ function coverSlide() {
 const accentRule = (s, id, x1, x2, y) => add(s, id, "", (x1 + x2) / 2, y, { w: x2 - x1, h: 4, css: "background:var(--blue)" });
 const who = (o) => ({ name: o.name ?? THEME.presenter.name ?? "", role: o.role ?? THEME.presenter.role ?? "" });
 
-// Cover({kicker, title, subtitle, name, role, titleSize})
+// Cover({kicker, title, subtitle, name, role, titleSize, fonts})
 function Cover(o) {
   const s = coverSlide(), p = who(o);
   if (o.notes) s.notes = o.notes;
+  if (o.fonts) fonts(o.fonts, s.node);
   accentRule(s, "r1", 80, 178, 102);
   add(s, "kick", o.kicker ?? THEME.kicker, 80, 244, { a: "l", css: "font-size:23px;font-weight:700;color:var(--blue);letter-spacing:1.5px" });
-  add(s, "ttl", o.title, 78, 334, { a: "l", css: `font-family:var(--font-serif);font-size:${o.titleSize || 91}px;font-weight:600;letter-spacing:-0.01em;color:var(--ink)` });
+  add(s, "ttl", o.title, 78, 334, { a: "l", css: `font-family:var(--mk-font-heading);font-size:${o.titleSize || 91}px;font-weight:600;letter-spacing:-0.01em;color:var(--ink)` });
   s.layouts.push(() => {                                   // long titles shrink to stay left of the photo
     const n = s.nodes.ttl;
     let fs = o.titleSize || 91;
@@ -2042,12 +2083,13 @@ function Cover(o) {
   return s;
 }
 
-// Closing({title, subtitle, name, role}) — e.g. "Let's Build It." / "Thank you."
+// Closing({title, subtitle, name, role, fonts}) — e.g. "Let's Build It." / "Thank you."
 function Closing(o) {
   const s = coverSlide(), p = who(o);
   if (o.notes) s.notes = o.notes;
+  if (o.fonts) fonts(o.fonts, s.node);
   accentRule(s, "r1", 80, 160, 53);
-  add(s, "ttl", o.title, 76, 378, { a: "l", css: "font-family:var(--font-serif);font-size:98px;font-weight:600;letter-spacing:-0.01em;color:var(--ink)" });
+  add(s, "ttl", o.title, 76, 378, { a: "l", css: "font-family:var(--mk-font-heading);font-size:98px;font-weight:600;letter-spacing:-0.01em;color:var(--ink)" });
   if (o.subtitle) add(s, "sbt", o.subtitle, 80, 468, { a: "l", css: "font-size:34px;color:var(--muted)" });
   accentRule(s, "r2", 80, 187, 569);
   add(s, "name", p.name, 80, 628, { a: "l", css: "font-size:40px;font-weight:700;color:var(--ink)" });
@@ -2294,5 +2336,7 @@ function presenterView() {
 /* ---------------------------------------------------------------- core/finish.js
    Runs last in the bundle: component option checks (see core/strict.js). */
 strictWrapAll();
+// A theme.js may pick the page's fonts: window.MOTION_THEME = { fonts: "modern", ... } (see Motion.fonts).
+if (THEME.fonts) fonts(THEME.fonts);
 
 })();

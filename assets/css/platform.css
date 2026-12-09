@@ -2,12 +2,17 @@
    Colours come from the kit's tokens (--ink, --muted, --blue, --tint, --mk-line, --g1..g4); nothing here sets a palette. */
 
 html { scroll-behavior: smooth; scroll-padding-top: 84px; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .pf-sessions a.row:hover .state { transform: none; }
+  .pf-bits button:active { transform: none; }
+  .pf-svg [data-act]:not(.node):active, .pf-net .node:active circle { transform: none; }
+}
 body.mk-app { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
 .pf-view { flex: 1; }
 
 /* ---------- top bar, hero, footer ---------- */
-.pf-top { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 14px; padding: 12px 6vw;
+.pf-top { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 14px; padding: 12px var(--pf-edge);
           background: color-mix(in srgb, var(--mk-surface) 95%, transparent); backdrop-filter: blur(8px);
           border-bottom: 1px solid var(--mk-line); }
 .pf-top img { height: 36px; width: auto; display: block; }
@@ -23,11 +28,12 @@ body.mk-app { margin: 0; min-height: 100vh; display: flex; flex-direction: colum
   .pf-top nav { margin-left: 0; width: 100%; gap: 14px; overflow-x: auto; white-space: nowrap; font-size: 13px; }
   .pf-top nav a { flex: none; }
 }
-.pf-main { max-width: 1180px; width: 100%; margin: 0 auto; padding: 36px 5vw 88px; box-sizing: border-box; }
+:root { --pf-col: 1180px; --pf-edge: max(5vw, calc((100% - var(--pf-col)) / 2 + 5vw)); }
+.pf-main { max-width: var(--pf-col); width: 100%; margin: 0 auto; padding: 36px 5vw 88px; box-sizing: border-box; }
 .pf-hero { padding: 16px 0 28px; border-bottom: 1px solid var(--mk-line); margin-bottom: 8px; }
 .pf-hero p { font-size: 18px; color: var(--muted); max-width: 720px; margin: 0; }
 .pf-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--blue); margin-bottom: 8px; }
-.pf-foot { border-top: 1px solid var(--mk-line); padding: 22px 6vw; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pf-foot { border-top: 1px solid var(--mk-line); padding: 22px var(--pf-edge); color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .pf-foot a { color: var(--muted); }
 
 /* ---------- a simulation section ---------- */
@@ -48,12 +54,16 @@ body.mk-app { margin: 0; min-height: 100vh; display: flex; flex-direction: colum
 .pf-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .pf-btns .grow { margin-left: auto; }
 @media (max-width: 560px) { .pf-btns .grow { margin-left: 0; width: 100%; } }
-.pf-slider .mk-slider { font-size: 16px; padding: 4px 0; grid-template-columns: minmax(9ch, max-content) 1fr minmax(5ch, max-content); }
+.pf-slider .mk-slider { font-size: 16px; padding: 4px 0; gap: 0 14px; }
+/* sliders that sit together share one set of columns, so every label, track and value lines up */
+:has(> .pf-slider) { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(5ch, max-content); column-gap: 14px; row-gap: 14px; align-content: start; }
+:has(> .pf-slider) > :not(.pf-slider) { grid-column: 1 / -1; }
+.pf-slider, .pf-slider > .mk-slider { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
 .pf-slider .mk-slider input[type=range] { height: 36px; }
 .pf-slider .mk-slider input[type=range]::-webkit-slider-runnable-track { height: 8px; }
 .pf-slider .mk-slider input[type=range]::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; }
 .pf-slider .mk-slider input[type=range]::-moz-range-thumb { width: 24px; height: 24px; }
-.pf-slider .mk-slider label { font-family: var(--font-mono); font-weight: 700; white-space: nowrap; }
+.pf-slider .mk-slider label { font-family: var(--font-mono); font-weight: 700; white-space: nowrap; line-height: 1.2; }
 .pf-slider .mk-slider output { font-family: var(--font-mono); font-size: 18px; color: var(--blue); border-bottom: none; text-align: right; }
 .pf-choice { font-family: var(--font-mono); font-weight: 700; }
 .pf-choice.is-on { border-color: var(--blue); background: var(--tint); color: var(--blue); }
@@ -202,8 +212,8 @@ body.mk-app { margin: 0; min-height: 100vh; display: flex; flex-direction: colum
 .pf-tt tr.cur td { background: var(--tint); }
 .pf-tt td.ok { color: var(--blue); font-weight: 700; }
 .pf-tt td.bad { color: var(--mk-annotation); font-weight: 700; }
-.pf-verdict { border-left: 4px solid var(--blue); background: var(--tint); padding: 12px 16px; font-weight: 600; border-radius: 0 6px 6px 0; }
-.pf-verdict.danger { border-left-color: var(--mk-annotation); background: var(--g1); }
+.pf-verdict { border: 1.5px solid var(--blue); background: var(--tint); padding: 12px 16px; font-weight: 600; border-radius: 6px; }
+.pf-verdict.danger { border-color: var(--mk-annotation); background: var(--g1); }
 
 /* ---------- Session 2: matrices and convolution ---------- */
 .pf-eq { display: flex; gap: 22px; align-items: flex-end; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
@@ -243,3 +253,21 @@ body.mk-app { margin: 0; min-height: 100vh; display: flex; flex-direction: colum
 .pf-net .layer-head { font-family: var(--font); font-size: 13px; fill: var(--muted); letter-spacing: .4px; }
 .pf-plot { width: 100%; height: auto; display: block; border: 1px solid var(--mk-line); border-radius: 8px; background: var(--mk-surface); }
 .pf-legend { font-size: 14px; color: var(--muted); margin: 0; }
+
+/* ---------- figures with fixed drawings stay legible on a phone: they scroll sideways instead of shrinking ---------- */
+.pf-scroll { overflow-x: auto; }
+.pf-scroll > canvas { display: block; }
+@media (max-width: 640px) {
+  .pf-scroll:not(.fluid) > canvas { min-width: 720px; }
+  .pf-lut, .pf-add { min-width: 580px; }
+  .pf-figure:has(.pf-lut, .pf-add)::after, .pf-scroll:not(.fluid)::after { content: "Swipe sideways to see all of it"; display: block; font-size: 12px; color: var(--muted); padding: 6px 2px 0; position: sticky; left: 0; }
+}
+
+/* ---------- press and hover feel for drawn controls (node, bit, switch): they answer the finger before the redraw ---------- */
+.pf-svg [data-act] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pf-svg [data-act]:not(.node), .pf-net .node circle { transform-box: fill-box; transform-origin: center; transition: transform 160ms var(--mk-ease-out); }
+.pf-svg [data-act]:not(.node):active, .pf-net .node:active circle { transform: scale(.96); }
+@media (hover: hover) and (pointer: fine) {
+  .pf-net .hid:hover circle { fill: var(--tint); }
+  .pf-net .out-node:hover circle { stroke-width: 4.4; }
+}

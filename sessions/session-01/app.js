@@ -49,29 +49,31 @@ function networkSim() {
   };
   const withPush = (slider) => { slider.addEventListener("input", push); return slider; };
 
-  function draw() {
+  function draw(W) {
+    const K = W < 640 ? 0.62 : 1, X = (x) => Math.round(x * K);      // on a phone the columns move closer; the text keeps its size
     const n = nodes(), c = calc(), sel = selected();
     const edge = (xa, ya, xb, yb, w, hl) => {
+      xa = X(xa); xb = X(xb);
       const base = Math.max(2.0, Math.min(5.2, 1.8 + Math.abs(w) * 1.1));
       return mk("line", { x1: xa, y1: ya, x2: xb, y2: yb, stroke: w >= 0 ? BLUE : RED, "stroke-width": (hl ? base + 1.4 : base).toFixed(1), "stroke-opacity": hl ? 1 : 0.55 });
     };
-    let s = ["INPUT LAYER (2)|130", "HIDDEN LAYER (2)|460", "OUTPUT LAYER (1)|790"].map((t) => mk("text", { x: t.split("|")[1], y: 28, class: "layer-head" }, t.split("|")[0])).join("");
+    let s = ["INPUT LAYER (2)|130", "HIDDEN LAYER (2)|460", "OUTPUT LAYER (1)|790"].map((t) => mk("text", { x: X(t.split("|")[1]), y: 28, class: "layer-head" }, t.split("|")[0])).join("");
     s += edge(178, 125, 410, 115, n.h1.w1, sel === "h1") + edge(178, 295, 410, 115, n.h1.w2, sel === "h1");
     s += edge(178, 125, 410, 305, n.h2.w1, sel === "h2") + edge(178, 295, 410, 305, n.h2.w2, sel === "h2");
     s += edge(510, 115, 738, 210, n.out.w1, sel === "out") + edge(510, 305, 738, 210, n.out.w2, sel === "out");
     [[293, 92, n.h1.w1], [258, 162, n.h1.w2], [258, 232, n.h2.w1], [293, 294, n.h2.w2], [624, 132, n.out.w1], [624, 252, n.out.w2]].forEach(([cx, y, w]) => {
-      s += mk("rect", { x: cx - 38, y, width: 76, height: 24, rx: 4, class: "badge" }) + mk("text", { x: cx, y: y + 17, "font-size": 13 }, "w=" + fix(w, 1));
+      s += mk("rect", { x: X(cx) - 38, y, width: 76, height: 24, rx: 4, class: "badge" }) + mk("text", { x: X(cx), y: y + 17, "font-size": 13 }, "w=" + fix(w, 1));
     });
-    s += `<g class="in-node">` + mk("circle", { cx: 130, cy: 125, r: 46 }) + mk("text", { x: 130, y: 114, "font-size": 14, class: "muted" }, "x1") + mk("text", { x: 130, y: 138, "font-size": 18 }, fix(x1(), 2)) + "</g>";
-    s += `<g class="in-node">` + mk("circle", { cx: 130, cy: 295, r: 46 }) + mk("text", { x: 130, y: 284, "font-size": 14, class: "muted" }, "x2") + mk("text", { x: 130, y: 308, "font-size": 18 }, fix(x2(), 2)) + "</g>";
+    s += `<g class="in-node">` + mk("circle", { cx: X(130), cy: 125, r: 46 }) + mk("text", { x: X(130), y: 114, "font-size": 14, class: "muted" }, "x1") + mk("text", { x: X(130), y: 138, "font-size": 18 }, fix(x1(), 2)) + "</g>";
+    s += `<g class="in-node">` + mk("circle", { cx: X(130), cy: 295, r: 46 }) + mk("text", { x: X(130), y: 284, "font-size": 14, class: "muted" }, "x2") + mk("text", { x: X(130), y: 308, "font-size": 18 }, fix(x2(), 2)) + "</g>";
     const hid = (key, cy, name, a, z) => `<g class="node hid${sel === key ? " sel" : ""}" tabindex="0" role="button" data-act="sel" data-n="${key}" aria-label="Hidden neuron ${name}, press to inspect">` +
-      mk("circle", { cx: 460, cy, r: 50 }) + mk("text", { x: 460, y: cy - 18, "font-size": 13, class: "nm" }, `${name} = f(z${name[1]})`) +
-      mk("text", { x: 460, y: cy + 7, "font-size": 19 }, fix(a, 2)) + mk("text", { x: 460, y: cy + 28, "font-size": 12.5, class: "muted" }, `z${name[1]}=${signed(z, 1)}`) + "</g>";
+      mk("circle", { cx: X(460), cy, r: 50 }) + mk("text", { x: X(460), y: cy - 18, "font-size": 13, class: "nm" }, `${name} = f(z${name[1]})`) +
+      mk("text", { x: X(460), y: cy + 7, "font-size": 19 }, fix(a, 2)) + mk("text", { x: X(460), y: cy + 28, "font-size": 12.5, class: "muted" }, `z${name[1]}=${signed(z, 1)}`) + "</g>";
     s += hid("h1", 115, "h1", c.a1, c.z1) + hid("h2", 305, "h2", c.a2, c.z2);
     s += `<g class="node out-node${sel === "out" ? " sel" : ""}" tabindex="0" role="button" data-act="sel" data-n="out" aria-label="Output neuron, press to inspect">` +
-      mk("circle", { cx: 790, cy: 210, r: 54 }) + mk("text", { x: 790, y: 191, "font-size": 13, class: "muted" }, "OUTPUT ŷ") +
-      mk("text", { x: 790, y: 218, "font-size": 20 }, fix(c.yhat, 3)) + mk("text", { x: 790, y: 240, "font-size": 12.5, class: "muted" }, "z=" + signed(c.zout, 2)) + "</g>";
-    return { viewBox: "0 0 920 390", body: s };
+      mk("circle", { cx: X(790), cy: 210, r: 54 }) + mk("text", { x: X(790), y: 191, "font-size": 13, class: "muted" }, "OUTPUT ŷ") +
+      mk("text", { x: X(790), y: 218, "font-size": 20 }, fix(c.yhat, 3)) + mk("text", { x: X(790), y: 240, "font-size": 12.5, class: "muted" }, "z=" + signed(c.zout, 2)) + "</g>";
+    return { viewBox: `0 0 ${X(920)} 390`, body: s };
   }
 
   const NAMES = {                                       // the labels of the selected neuron: [title, w for input 1, w for input 2, bias, z formula]
@@ -170,7 +172,7 @@ function collapseSim() {
            Choice({ label: "ReLU: max(0, z)", on: () => col() === "relu", onClick: () => col.set("relu") }),
            Choice({ label: html`Sigmoid: 1 / (1 + e<sup>−z</sup>)`, on: () => col() === "sigmoid", onClick: () => col.set("sigmoid") }),
            Choice({ label: "Step: 0 or 1", on: () => col() === "step", onClick: () => col.set("step") })),
-      Canvas({ width: 960, height: 460, draw, label: "Plot of the two-layer network output against its input, with the collapsed linear line dashed" }),
+      Canvas({ width: 960, height: 460, fluid: true, draw, label: "Plot of the two-layer network output against its input, with the collapsed linear line dashed" }),
       Stats([
         { label: "Activation gate", value: () => t().gate, sub: () => t().deriv, size: 18 },
         { label: "Effective layers", value: () => t().layers, sub: () => t().weff, size: 18 },
@@ -296,7 +298,7 @@ function xorSim() {
            h("span", { style: { width: "16px" } }),
            Choice({ label: "1 Neuron (1 Straight Line)", on: () => arch() === "single", onClick: () => arch.set("single") }),
            Choice({ label: "2-Layer Net (2 Hidden Neurons)", on: () => arch() === "mlp", onClick: () => arch.set("mlp") })),
-      Canvas({ width: 960, height: 480, draw, label: "Two classes of points in the plane with the decision boundary drawn over them" }),
+      Canvas({ width: 960, height: 480, fluid: true, draw, label: "Two classes of points in the plane with the decision boundary drawn over them" }),
       Stats([
         { label: "Boundary shape", value: () => shape().slope, sub: "w1·x1 + w2·x2 + b = 0", size: 18 },
         { label: "Origin distance", value: () => shape().dist, sub: "|b| / ‖w‖", size: 18 },
